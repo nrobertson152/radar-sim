@@ -286,8 +286,23 @@ class App:
         pygame.quit()
 
 
-def selftest(outdir):
-    """Headless smoke test: run every station and save a screenshot of each."""
+def speech_check(app, timeout=90.0):
+    """Synthesise one phrase; return (ok, detail)."""
+    import time
+    from .speech import SR
+    sp, text, who = app.speech, "MAYDAY RELAY. THIS IS RADAR SIM SPEECH CHECK.", "PENHALE COASTGUARD"
+    t0 = time.time()
+    clip = sp.get(text, who)
+    while clip is None and sp.ok and time.time() - t0 < timeout:
+        time.sleep(0.05)
+        clip = sp.clips.get((text, sp.voice_for(who)))
+    if clip is None or not len(clip) or float(np.abs(clip).max()) < 0.1:
+        return False, sp.error or ("no audio after %.0f s" % (time.time() - t0))
+    return True, "%.1f s clip in %.1f s" % (len(clip) / float(SR), time.time() - t0)
+
+
+def selftest(outdir, require_speech=False):
+    """Headless smoke test: run every station, save a screenshot of each and synthesise speech."""
     os.makedirs(outdir, exist_ok=True)
     app = App()
     for i in range(len(app.stations)):
@@ -300,6 +315,10 @@ def selftest(outdir):
         app.draw()
         nm = (app.station.tab or app.station.name).lower().replace("/", "-").replace(" ", "_")
         pygame.image.save(app.screen, os.path.join(outdir, "%02d_%s.png" % (i + 1, nm)))
+    ok, detail = speech_check(app)
+    print("speech %s: %s" % ("ok" if ok else "UNAVAILABLE", detail))
+    if require_speech and not ok:
+        raise SystemExit("selftest FAILED --require-speech: no spoken radio traffic (%s)" % detail)
     print("selftest ok:", ", ".join(s.name for s in app.stations))
 
 
@@ -308,7 +327,8 @@ def main():
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
         os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
         i = sys.argv.index("--selftest")
-        selftest(sys.argv[i + 1] if len(sys.argv) > i + 1 else "shots")
+        args = [x for x in sys.argv[i + 1:] if not x.startswith("--")]
+        selftest(args[0] if args else "shots", require_speech="--require-speech" in sys.argv)
         return
     App().run()
 

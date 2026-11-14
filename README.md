@@ -201,7 +201,8 @@ satellite systems, AIS / NAVTEX / sensors, power / security / Iridium.
 python tests/test_drills.py      # plays the original drills and every fault headless
 python tests/test_features.py    # plays every new drill and checks the new systems
 python tests/test_input.py       # mouse / keyboard event paths
-python run.py --selftest shots   # screenshot of every station (and an audio check)
+python run.py --selftest shots   # screenshot of every station, audio and speech check
+                                 # (add --require-speech to fail if the radios cannot speak)
 ```
 
 ## Scope and accuracy

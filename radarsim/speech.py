@@ -12,6 +12,7 @@ speech-shaped noise, and the status bar says so.
 import ctypes
 import queue
 import re
+import sys
 import threading
 import zlib
 import numpy as np
@@ -77,8 +78,10 @@ class Speech:
             self._lib_path = espeakng_loader.get_library_path()
             self._data = espeakng_loader.get_data_path()
             self.ok = True
-        except Exception as e:                                  # package not installed
-            self.error = "speech synthesis unavailable (pip install espeakng-loader): %s" % e
+        except Exception as e:                                  # package (or its voice data) missing
+            hint = ("this build is missing the eSpeak NG voice data" if getattr(sys, "frozen", False)
+                    else "pip install espeakng-loader")
+            self.error = "speech synthesis unavailable (%s): %s" % (hint, e)
             return
         threading.Thread(target=self._worker, daemon=True).start()
 
